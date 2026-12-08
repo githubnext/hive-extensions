@@ -272,6 +272,14 @@
                       },
                       "signature": {
                         "$ref": "#/$defs/signature"
+                      },
+                      "signatures": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/signature"
+                        },
+                        "minItems": 1,
+                        "description": "More signatures of the statement, by other keys or algorithms (dual signing)."
                       }
                     }
                   },
@@ -286,6 +294,12 @@
     }
   },
   "$defs": {
+    "alg": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 32,
+      "description": "A signature algorithm (\"ed25519\"); omitted, the key's. A client skips ones it doesn't know."
+    },
     "api": {
       "type": "string",
       "pattern": "^[1-9][0-9]*(\\.(0|[1-9][0-9]*))?$"
@@ -405,6 +419,12 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "sigBytes": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+      "maxLength": 8192,
+      "description": "base64 (standard, padded)"
+    },
     "signature": {
       "type": "object",
       "additionalProperties": false,
@@ -416,9 +436,11 @@
         "keyId": {
           "$ref": "#/$defs/keyId"
         },
+        "alg": {
+          "$ref": "#/$defs/alg"
+        },
         "sig": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9+/]{86}==$"
+          "$ref": "#/$defs/sigBytes"
         }
       }
     },

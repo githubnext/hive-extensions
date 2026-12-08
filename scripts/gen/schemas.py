@@ -32,9 +32,12 @@ D = {
   "text": {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": r"\S"},
   "url": {"type": "string", "pattern": r"^https://", "maxLength": 400},
   "keyId": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+  "alg": {"type": "string", "pattern": r"^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 32,
+          "description": "A signature algorithm (\"ed25519\"); omitted, the key's. A client skips ones it doesn't know."},
+  "sigBytes": {"type": "string", "pattern": r"^[A-Za-z0-9+/]+={0,2}$", "maxLength": 8192, "description": "base64 (standard, padded)"},
   "signature": {"type": "object", "additionalProperties": False, "required": ["keyId", "sig"],
-                "properties": {"keyId": {"$ref": "#/$defs/keyId"},
-                               "sig": {"type": "string", "pattern": r"^[A-Za-z0-9+/]{86}==$"}}},
+                "properties": {"keyId": {"$ref": "#/$defs/keyId"}, "alg": {"$ref": "#/$defs/alg"},
+                               "sig": {"$ref": "#/$defs/sigBytes"}}},
   "review": {"type": "object", "additionalProperties": False, "required": ["by", "commit", "date"],
              "description": "A registry reviewer's sign-off on exactly this commit.",
              "properties": {"by": {"type": "array", "minItems": 1, "uniqueItems": True, "items": {"$ref": "#/$defs/login"}},
@@ -165,7 +168,10 @@ out["index.schema.json"] = schema("index.schema.json", "Registry index v1",
         "escalation": R("text"), "revoked": {"type": "boolean"},
         "artifacts": arr(obj(["platform", "url", "size", "sha256", "signature"], {
           "platform": R("platform"), "url": R("url"), "size": {"type": "integer", "minimum": 1},
-          "sha256": R("sha256"), "signature": R("signature")}), minItems=1)}), minItems=1)}))}), D)
+          "sha256": R("sha256"), "signature": R("signature"),
+          "signatures": arr(R("signature"), minItems=1,
+                            description="More signatures of the statement, by other keys or algorithms (dual signing).")}),
+          minItems=1)}), minItems=1)}))}), D)
 
 out["revoked.schema.json"] = schema("revoked.schema.json", "Revocation list v1",
   "v1/revoked.json: pulled versions and keys. Signed by revoked.json.sig, refreshed daily; past expires a client installs nothing new.",
@@ -179,8 +185,13 @@ out["revoked.schema.json"] = schema("revoked.schema.json", "Revocation list v1",
     "revokedKeys": arr(R("keyId"))}), D)
 
 out["signature.schema.json"] = schema("signature.schema.json", "Detached signature",
-  "v1/index.json.sig and v1/revoked.json.sig: an Ed25519 signature over the exact bytes of the document.",
-  {"$ref": "#/$defs/signature"}, D)
+  "v1/index.json.sig and v1/revoked.json.sig: signatures over the exact bytes of the document: one (keyId, alg, sig), "
+  "as v1 began, and any more in signatures. A client needs one it verifies and skips algorithms it doesn't know.",
+  {"type": "object", "additionalProperties": False,
+   "properties": {"keyId": R("keyId"), "alg": R("alg"), "sig": R("sigBytes"),
+                  "signatures": arr(R("signature"), minItems=1)},
+   "dependentRequired": {"keyId": ["sig"], "sig": ["keyId"], "alg": ["sig"]},
+   "anyOf": [{"required": ["sig"]}, {"required": ["signatures"]}]}, D)
 
 here = os.path.join(os.path.dirname(__file__), "..", "..", "schemas", "v1")
 for n, s in out.items():

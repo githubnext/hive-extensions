@@ -2,6 +2,8 @@ package client
 
 import (
 	"crypto/ed25519"
+	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -65,5 +67,64 @@ func TestStatementCoversEverythingButURL(t *testing.T) {
 		if err := ks.Verify(RoleArtifact, StatementFor(e, v, a).Bytes(), sig); err == nil {
 			t.Errorf("changing %s kept the signature valid", name)
 		}
+	}
+}
+
+// A detached .sig may carry more than one signature: one valid ed25519 signature beside one in an algorithm this
+// client doesn't know (ml-dsa-65, a future dual signature) verifies, the unknown one skipped; a bad ed25519
+// signature fails the set whatever else is in it; a set with nothing this client verifies is unsigned; and the
+// single-object .sig v1 began with still reads.
+func TestDetachedSignaturesSkipUnknownAlgorithms(t *testing.T) {
+	priv := ed25519.NewKeyFromSeed(make([]byte, 32))
+	pub := priv.Public().(ed25519.PublicKey)
+	ks := Keyset{Keys: []Key{{ID: KeyID(pub), Algorithm: AlgEd25519, PublicKey: b64(pub), Roles: []string{RoleIndex}, Status: KeyActive}}}
+	doc := []byte(`{"format":"hive-extensions/index/v1","serial":1,"extensions":[]}`)
+	good := Sign(RoleIndex, doc, priv)
+	if good.Algorithm != AlgEd25519 {
+		t.Fatalf("Sign left alg %q", good.Algorithm)
+	}
+	pq := Signature{KeyID: "0123456789abcdef", Algorithm: "ml-dsa-65", Sig: b64(make([]byte, 3309))}
+	bad := good
+	bad.Sig = b64(make([]byte, ed25519.SignatureSize))
+	envelope := func(sigs ...Signature) []byte {
+		b, _ := json.Marshal(Detached{Signatures: sigs})
+		return b
+	}
+
+	if _, err := ParseIndex(doc, envelope(good, pq), ks, 0); err != nil {
+		t.Fatalf("ed25519 + ml-dsa-65: %v", err)
+	}
+	if _, err := ParseIndex(doc, envelope(pq, bad), ks, 0); !errors.Is(err, ErrBadSignature) {
+		t.Fatalf("bad ed25519 + ml-dsa-65: %v", err)
+	}
+	if _, err := ParseIndex(append(doc, ' '), envelope(good, pq), ks, 0); !errors.Is(err, ErrBadSignature) {
+		t.Fatalf("a tampered document: %v", err)
+	}
+	if _, err := ParseIndex(doc, envelope(pq), ks, 0); !errors.Is(err, ErrUnsigned) {
+		t.Fatalf("only ml-dsa-65: %v", err)
+	}
+	// alg must be the key's: an ed25519 key's signature labelled as something else this client knows fails.
+	single, _ := json.Marshal(Signature{KeyID: good.KeyID, Sig: good.Sig}) // v1's single object, no alg
+	if _, err := ParseIndex(doc, single, ks, 0); err != nil {
+		t.Fatalf("a single signature without alg: %v", err)
+	}
+	both, _ := json.Marshal(Detached{Signature: good, Signatures: []Signature{pq}})
+	if _, err := ParseIndex(doc, both, ks, 0); err != nil {
+		t.Fatalf("a single signature with more beside it: %v", err)
+	}
+
+	// An artifact's signatures follow the same rule.
+	e := &Extension{ID: "hive/x", Source: Source{Repo: "https://github.com/githubnext/x"}}
+	v := &Version{Version: "1.0.0", API: "1.6", Kind: "script", Commit: strings.Repeat("a", 40), ManifestSHA256: strings.Repeat("b", 64)}
+	a := &Artifact{Platform: "any", Size: 10, SHA256: strings.Repeat("c", 64)}
+	ks.Keys[0].Roles = append(ks.Keys[0].Roles, RoleArtifact)
+	a.Signature = Sign(RoleArtifact, StatementFor(e, v, a).Bytes(), priv)
+	a.Signatures = []Signature{pq}
+	if err := ks.VerifyAny(RoleArtifact, StatementFor(e, v, a).Bytes(), a.AllSignatures()); err != nil {
+		t.Fatalf("artifact ed25519 + ml-dsa-65: %v", err)
+	}
+	a.Signatures = []Signature{pq, bad}
+	if err := ks.VerifyAny(RoleArtifact, StatementFor(e, v, a).Bytes(), a.AllSignatures()); !errors.Is(err, ErrBadSignature) {
+		t.Fatalf("artifact with a bad ed25519 beside a good one: %v", err)
 	}
 }

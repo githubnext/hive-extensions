@@ -526,7 +526,7 @@ func verify(args []string) error {
 			v := &e.Versions[j]
 			for k := range v.Artifacts {
 				a := &v.Artifacts[k]
-				if err := ks.Verify(client.RoleArtifact, client.StatementFor(e, v, a).Bytes(), a.Signature, rv.RevokedKeys...); err != nil {
+				if err := ks.VerifyAny(client.RoleArtifact, client.StatementFor(e, v, a).Bytes(), a.AllSignatures(), rv.RevokedKeys...); err != nil {
 					return fmt.Errorf("%s %s %s: %w", e.ID, v.Version, a.Platform, err)
 				}
 				if *download {

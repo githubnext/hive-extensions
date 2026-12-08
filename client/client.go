@@ -126,12 +126,48 @@ type Artifact struct {
 	Size      int64     `json:"size"`
 	SHA256    string    `json:"sha256"`
 	Signature Signature `json:"signature"`
+	// Signatures are more signatures of the same statement, by other keys or in other algorithms (dual signing
+	// ed25519 with a post-quantum one), so a new algorithm needs no flag day. See Keyset.VerifyAny.
+	Signatures []Signature `json:"signatures,omitempty"`
 }
 
-// Signature is an Ed25519 signature by a registry key.
+// AllSignatures are the artifact's signature and its others, leaving out empty ones.
+func (a *Artifact) AllSignatures() []Signature {
+	return nonEmpty(append([]Signature{a.Signature}, a.Signatures...))
+}
+
+// Signature is a signature by a registry key.
 type Signature struct {
 	KeyID string `json:"keyId"`
-	Sig   string `json:"sig"` // base64 (standard, padded)
+	// Algorithm is the signature's algorithm ("ed25519"). Omitted, it is the key's.
+	Algorithm string `json:"alg,omitempty"`
+	Sig       string `json:"sig"` // base64 (standard, padded)
+}
+
+// Detached is a .sig file (index.json.sig, revoked.json.sig): one signature, as v1 began, and any number more in
+// Signatures. A file may hold either or both.
+type Detached struct {
+	Signature
+	Signatures []Signature `json:"signatures,omitempty"`
+}
+
+// ParseDetached reads a .sig file into its signatures.
+func ParseDetached(data []byte) ([]Signature, error) {
+	var d Detached
+	if err := json.Unmarshal(data, &d); err != nil {
+		return nil, err
+	}
+	return nonEmpty(append([]Signature{d.Signature}, d.Signatures...)), nil
+}
+
+func nonEmpty(sigs []Signature) []Signature {
+	out := sigs[:0:0]
+	for _, s := range sigs {
+		if s != (Signature{}) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // Revoked is v1/revoked.json, published beside the index and refreshed daily so Expires stays ahead.
