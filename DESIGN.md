@@ -326,15 +326,25 @@ The contract is static files at a base URL, and signatures never cover URLs. To 
 4. Sources: `publishers/hive.json` already allows `https://git.nexthub.sh/hive/`. The fetch step is plain git
    and needs a token only for private repos.
 
-## 11. Before the first publish (needs Nate)
+## 11. Setup (done 2026-12-08)
 
-- [ ] **Create `githubnext/hive-extensions` on GitHub.** Not done: this repo exists only locally until you say so.
-- [ ] Run `go run ./cmd/registry keygen --comment "registry key 1"`, add the entry to `keys/registry.json`,
-      and put the seed in the `registry-release` environment (required reviewers; `main` only). Make a second,
-      offline recovery key.
-- [ ] Branch protection on `main`: PRs only, code-owner review, required checks "Tooling", "Policy and
-      schema", "Dry build *" and "Review gate", no force-push. Turn on **immutable releases**.
-- [ ] Create the CODEOWNERS teams (placeholders now) and set `policy.reviewers`.
+- [x] `githubnext/hive-extensions` created, **private**. While it's private, `releases/latest/download/…` needs a
+      GitHub login, so Hive can't read the registry anonymously. Make it public, or have Hive fetch with a
+      token, before Hive points at it. The workflows read what's published through the API
+      (`scripts/fetch-published.sh`), so they work either way.
+- [x] Key `68e1f5b53cab6bb9` generated (`registry keygen --seed-out`). Its public half is in
+      `keys/registry.json`. The seed is the `HIVE_REGISTRY_SIGNING_KEY` secret of the `registry-release`
+      environment, with a backup in Nate's login Keychain ("hive-extensions registry signing key
+      68e1f5b53cab6bb9").
+- [x] `registry-release` environment: required reviewers `@githubnext/hive-registry-admins`; deployments from
+      `main` only. Every publish waits for an admin's approval, the daily revocation refresh included: approve
+      it at least every 7 days, or clients stop installing from the registry.
+- [x] Teams `hive-registry-admins` (admin), `hive-registry-reviewers` (write) and `hive-team` (write), named in
+      CODEOWNERS; `policy.reviewers` is `iamnbutler`.
+- [x] `main` branch protection: pull requests only; code-owner review; required checks "Tooling (fmt, vet,
+      tests, fixture e2e)", "Policy and schema (judged by base)" and "Review gate"; no force-push or deletion.
+      Admins can bypass, since there's one admin today. Immutable releases are on.
+- [ ] A second, offline recovery key (roles `index` and `revoked`) for Hive to compile in beside key 1.
 - [ ] Decide whether `hive/design` (and others) move out of the Hive repo or build from it via `source.path`.
       Hive's own `design` runs as `builtin:design` today, which the registry refuses: it needs a standalone
       program first (`extensions/design` already builds against only `api/v1` + `extensions/sdk`).

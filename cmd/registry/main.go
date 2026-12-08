@@ -6,7 +6,7 @@
 //	registry build    --id ID --version V --work DIR --out DIR      (offline: run under scripts/offline.sh)
 //	registry publish  --builds DIR --out DIR --base-url URL [--index FILE] [--revoked FILE]
 //	registry verify   --index FILE|URL [--keys FILE] [--download]
-//	registry keygen   [--comment TEXT]
+//	registry keygen   [--comment TEXT] [--seed-out FILE]
 //	registry caps-import --in FILE --commit SHA --out FILE
 //
 // Every command takes --root (the registry checkout, default .) and --source-map FROM=TO (rewrite a source
@@ -18,6 +18,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -360,6 +361,10 @@ func publish(args []string) error {
 	if err != nil {
 		return err
 	}
+	// What was published before is carried into the new index, so it must be what the registry signed.
+	if err := verifyPrevious(*index, *revoked, prev, prevRv, r.Keys); err != nil {
+		return err
+	}
 	var rels []registry.Release
 	if *builds != "" {
 		dirs, _ := filepath.Glob(filepath.Join(*builds, "*", "build.json"))
@@ -379,6 +384,35 @@ func publish(args []string) error {
 		return err
 	}
 	return writePublished(*out, res)
+}
+
+// verifyPrevious checks the published index and revocation list a publish builds on against their signatures
+// (index.json.sig and revoked.json.sig beside them).
+func verifyPrevious(indexPath, revokedPath string, prev *client.Index, prevRv *client.Revoked, ks client.Keyset) error {
+	var revokedKeys []string
+	if prevRv != nil {
+		data, _ := readURLOrFile(revokedPath)
+		sig, err := readURLOrFile(revokedPath + ".sig")
+		if err != nil || sig == nil {
+			return fmt.Errorf("%s.sig: missing (%v)", revokedPath, err)
+		}
+		rv, err := client.ParseRevoked(data, sig, ks, 0, time.Now())
+		if err != nil && !errors.Is(err, client.ErrRevokedExpired) {
+			return fmt.Errorf("the published revocation list: %w", err)
+		}
+		revokedKeys = rv.RevokedKeys
+	}
+	if prev != nil {
+		data, _ := readURLOrFile(indexPath)
+		sig, err := readURLOrFile(indexPath + ".sig")
+		if err != nil || sig == nil {
+			return fmt.Errorf("%s.sig: missing (%v)", indexPath, err)
+		}
+		if _, err := client.ParseIndex(data, sig, ks, 0, revokedKeys...); err != nil {
+			return fmt.Errorf("the published index: %w", err)
+		}
+	}
+	return nil
 }
 
 // releases.json tells the workflow what to upload: one release per new version, then the index release.
@@ -438,6 +472,7 @@ func verify(args []string) error {
 	keys := fs.String("keys", "", "keyset (default: the checkout's keys/registry.json)")
 	download := fs.Bool("download", false, "download and check every archive")
 	assets := fs.String("assets", "", "with --download: read archives from DIR/<tag>/<name> instead of their URLs (a publish's out/assets)")
+	onlyPresent := fs.Bool("only-present", false, "with --assets: check only the archives present there (signatures are still checked for all)")
 	fs.Parse(args)
 	kp := *keys
 	if kp == "" {
@@ -500,6 +535,10 @@ func verify(args []string) error {
 						src = filepath.Join(*assets, parts[len(parts)-2], parts[len(parts)-1])
 					}
 					b, err := readURLOrFile(src)
+					if err == nil && b == nil && *onlyPresent && *assets != "" {
+						n++
+						continue
+					}
 					if err == nil && b == nil {
 						err = fmt.Errorf("%s: not found", src)
 					}
@@ -522,6 +561,7 @@ func verify(args []string) error {
 func keygen(args []string) error {
 	fs := flag.NewFlagSet("keygen", flag.ExitOnError)
 	comment := fs.String("comment", "", "the key's comment in keys/registry.json")
+	seedOut := fs.String("seed-out", "", "write the secret seed (base64) to this new file, mode 0600, instead of stderr")
 	fs.Parse(args)
 	seed := make([]byte, 32)
 	if _, err := rand.Read(seed); err != nil {
@@ -529,8 +569,23 @@ func keygen(args []string) error {
 	}
 	_, k := registry.NewKey(seed, time.Now(), *comment)
 	entry, _ := json.MarshalIndent(k, "", "  ")
-	fmt.Fprintf(os.Stderr, "Secret seed (store it as the release environment's HIVE_REGISTRY_SIGNING_KEY, then clear your scrollback):\n")
-	fmt.Fprintf(os.Stderr, "%s\n\n", base64.StdEncoding.EncodeToString(seed))
+	secret := base64.StdEncoding.EncodeToString(seed)
+	if *seedOut != "" {
+		f, err := os.OpenFile(*seedOut, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			return err
+		}
+		if _, err := f.WriteString(secret); err != nil {
+			f.Close()
+			return err
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+	} else {
+		fmt.Fprintf(os.Stderr, "Secret seed (store it as the release environment's HIVE_REGISTRY_SIGNING_KEY, then clear your scrollback):\n")
+		fmt.Fprintf(os.Stderr, "%s\n\n", secret)
+	}
 	fmt.Printf("%s\n", entry)
 	return nil
 }

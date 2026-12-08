@@ -1,4 +1,18 @@
 {
   "$schema": "../schemas/v1/keys.schema.json",
-  "keys": []
+  "keys": [
+    {
+      "id": "68e1f5b53cab6bb9",
+      "algorithm": "ed25519",
+      "publicKey": "wsFrqJ2b+drl34+TZ+KXmQvLK/NcyACBCdHYe+F+Sco=",
+      "roles": [
+        "artifact",
+        "index",
+        "revoked"
+      ],
+      "status": "active",
+      "created": "2026-12-08T12:48:04Z",
+      "comment": "registry key 1 (2026-12-08): artifact, index and revoked signing"
+    }
+  ]
 }

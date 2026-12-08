@@ -14,9 +14,6 @@ concurrency:
   group: pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-env:
-  INDEX_URL: https://github.com/${{ github.repository }}/releases/latest/download/index.json
-
 jobs:
   tooling:
     name: Tooling (fmt, vet, tests, fixture e2e)
@@ -64,13 +61,17 @@ jobs:
       - name: Build the registry tool from base
         working-directory: base
         run: go build -o "$RUNNER_TEMP/registry" ./cmd/registry
+      - name: What's published now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: base/scripts/fetch-published.sh "$RUNNER_TEMP/published" "$GITHUB_REPOSITORY"
       - name: Validate (policy, reviewers and publishers from base; append-only; every new version's manifest)
         run: |
-          "$RUNNER_TEMP/registry" validate --root head --base base --index "$INDEX_URL" --fetch \
-            --summary "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/registry" validate --root head --base base --index "$RUNNER_TEMP/published/index.json" \
+            --fetch --summary "$GITHUB_STEP_SUMMARY"
       - id: plan
         run: |
-          plan=$("$RUNNER_TEMP/registry" plan --root head --index "$INDEX_URL")
+          plan=$("$RUNNER_TEMP/registry" plan --root head --index "$RUNNER_TEMP/published/index.json")
           echo "matrix={\"include\":$plan}" >>"$GITHUB_OUTPUT"
           echo "count=$(jq length <<<"$plan")" >>"$GITHUB_OUTPUT"
 

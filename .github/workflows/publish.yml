@@ -26,7 +26,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  LATEST: https://github.com/${{ github.repository }}/releases/latest/download
   BASE_URL: https://github.com/${{ github.repository }}/releases/download
 
 jobs:
@@ -54,9 +53,13 @@ jobs:
           if [ "$keyed" != true ]; then
             echo "No active key in keys/registry.json yet: nothing is built or published (DESIGN.md §11)." >>"$GITHUB_STEP_SUMMARY"
           fi
+      - name: What's published now (through the API, so a private repo works)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/fetch-published.sh "$RUNNER_TEMP/published"
       - id: plan
         run: |
-          plan=$("$RUNNER_TEMP/registry" plan --index "$LATEST/index.json")
+          plan=$("$RUNNER_TEMP/registry" plan --index "$RUNNER_TEMP/published/index.json")
           echo "matrix={\"include\":$plan}" >>"$GITHUB_OUTPUT"
           echo "count=$(jq length <<<"$plan")" >>"$GITHUB_OUTPUT"
 
@@ -119,13 +122,18 @@ jobs:
         with:
           pattern: build-*
           path: ${{ runner.temp }}/builds
-      - name: Sign, and generate index.json and revoked.json
+      - name: What's published now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/fetch-published.sh "$RUNNER_TEMP/published"
+      - name: Sign, and generate index.json and revoked.json (the previous ones' signatures are checked first)
         env:
           HIVE_REGISTRY_SIGNING_KEY: ${{ secrets.HIVE_REGISTRY_SIGNING_KEY }}
         run: |
           mkdir -p "$RUNNER_TEMP/builds"
           "$RUNNER_TEMP/registry" publish --builds "$RUNNER_TEMP/builds" --out "$RUNNER_TEMP/pub" \
-            --base-url "$BASE_URL" --index "$LATEST/index.json" --revoked "$LATEST/revoked.json" \
+            --base-url "$BASE_URL" --index "$RUNNER_TEMP/published/index.json" \
+            --revoked "$RUNNER_TEMP/published/revoked.json" \
             --registry "github.com/${{ github.repository }}"
       - name: Upload version releases, then the index release
         env:
@@ -149,14 +157,23 @@ jobs:
             --title "$(jq -r .index.title releases.json)" --notes "The registry's signed v1 index and revocation list."
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${assets[@]}"
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
-      - name: Verify what clients now read
+      - name: Verify what is now published, from GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # The latest/download redirect can trail a new release by a few seconds.
-          for attempt in 1 2 3 4 5 6; do
-            if "$RUNNER_TEMP/registry" verify --index "$LATEST/index.json" --download; then exit 0; fi
-            sleep 10
+          set -euo pipefail
+          live="$RUNNER_TEMP/live"
+          scripts/fetch-published.sh "$live"
+          test "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" = "$(jq -r .index.tag "$RUNNER_TEMP/pub/releases.json")"
+          # Every archive this run uploaded, downloaded back and checked against the live index.
+          for tag in $(jq -r '.versions[].tag' "$RUNNER_TEMP/pub/releases.json"); do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$live/assets/$tag"
           done
-          exit 1
+          mkdir -p "$live/assets"
+          "$RUNNER_TEMP/registry" verify --index "$live/index.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$(jq '.versions | length' "$RUNNER_TEMP/pub/releases.json")" != 0 ]; then
+            "$RUNNER_TEMP/registry" verify --index "$live/index.json" --download --assets "$live/assets" --only-present
+          fi
       - name: Keep the newest 60 index releases
         env:
           GH_TOKEN: ${{ github.token }}

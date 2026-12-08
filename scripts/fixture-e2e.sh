@@ -44,7 +44,7 @@ echo "== fetch, then build${offline:+ under offline.sh}"
 jq -c '.[]' "$tmp/plan.json" | while read -r p; do
 	id=$(jq -r .id <<<"$p"); ver=$(jq -r .version <<<"$p"); slug=$(jq -r .slug <<<"$p")
 	"$reg" fetch --root "$head" --id "$id" --version "$ver" --work "$tmp/work/$slug" "${map[@]}"
-	"${offline[@]}" "$reg" build --root "$head" --id "$id" --version "$ver" --work "$tmp/work/$slug" --out "$tmp/builds/$slug" "${map[@]}" | sed 's/^/  /'
+	${offline[@]+"${offline[@]}"} "$reg" build --root "$head" --id "$id" --version "$ver" --work "$tmp/work/$slug" --out "$tmp/builds/$slug" "${map[@]}" | sed 's/^/  /'
 done
 echo "== publish (signed)"
 "$reg" publish --root "$head" --builds "$tmp/builds" --out "$tmp/pub" --base-url "$base_url" --registry fixture
@@ -55,6 +55,10 @@ echo "== an index edited after signing is refused"
 mkdir -p "$tmp/edited/v1"; cp "$tmp/pub/v1/"* "$tmp/edited/v1/"
 sed -i.bak 's/"latest": "0.2.0"/"latest": "0.1.0"/' "$tmp/edited/v1/index.json"
 if "$reg" verify --root "$head" --index "$tmp/edited/v1/index.json" 2>"$tmp/err"; then echo "  accepted!" >&2; exit 1; fi
+sed 's/^/  /' "$tmp/err"
+echo "== a publish on top of a tampered index is refused"
+if "$reg" publish --root "$head" --out "$tmp/bad" --base-url "$base_url" --registry fixture \
+	--index "$tmp/edited/v1/index.json" --revoked "$tmp/edited/v1/revoked.json" 2>"$tmp/err"; then echo "  accepted!" >&2; exit 1; fi
 sed 's/^/  /' "$tmp/err"
 echo "== revoke hive/hello 0.2.0: published without a build"
 cp -R "$here/testdata/cases/revoked/revocations/." "$head/revocations/"
