@@ -35,6 +35,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
+      keyed: ${{ steps.keyed.outputs.keyed }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -45,6 +46,14 @@ jobs:
           cache: false
       - run: go build -o "$RUNNER_TEMP/registry" ./cmd/registry
       - run: '"$RUNNER_TEMP/registry" validate --summary "$GITHUB_STEP_SUMMARY"'
+      - id: keyed
+        name: Is there a signing key yet?
+        run: |
+          keyed=$(jq '[.keys[] | select(.status == "active")] | length > 0' keys/registry.json)
+          echo "keyed=$keyed" >>"$GITHUB_OUTPUT"
+          if [ "$keyed" != true ]; then
+            echo "No active key in keys/registry.json yet: nothing is built or published (DESIGN.md §11)." >>"$GITHUB_STEP_SUMMARY"
+          fi
       - id: plan
         run: |
           plan=$("$RUNNER_TEMP/registry" plan --index "$LATEST/index.json")
@@ -54,7 +63,7 @@ jobs:
   build:
     name: Build ${{ matrix.id }} ${{ matrix.version }}
     needs: plan
-    if: needs.plan.outputs.count != '0'
+    if: needs.plan.outputs.keyed == 'true' && needs.plan.outputs.count != '0'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -91,7 +100,7 @@ jobs:
 
   publish:
     needs: [plan, build]
-    if: always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.keyed == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-24.04
     environment: registry-release
     permissions:
