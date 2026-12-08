@@ -143,7 +143,7 @@ jobs:
           set -euo pipefail
           # Each release is made as a draft, filled, then published: with immutable releases on, nothing
           # published ever changes. Version releases are never "latest"; the index release always is.
-          jq -c '.versions[]' releases.json | while read -r r; do
+          jq -c '.versions[]?' releases.json | while read -r r; do
             tag=$(jq -r .tag <<<"$r")
             mapfile -t assets < <(jq -r '.assets[]' <<<"$r")
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --latest=false \
@@ -166,12 +166,12 @@ jobs:
           scripts/fetch-published.sh "$live"
           test "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" = "$(jq -r .index.tag "$RUNNER_TEMP/pub/releases.json")"
           # Every archive this run uploaded, downloaded back and checked against the live index.
-          for tag in $(jq -r '.versions[].tag' "$RUNNER_TEMP/pub/releases.json"); do
+          for tag in $(jq -r '.versions[]?.tag' "$RUNNER_TEMP/pub/releases.json"); do
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$live/assets/$tag"
           done
           mkdir -p "$live/assets"
           "$RUNNER_TEMP/registry" verify --index "$live/index.json" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$(jq '.versions | length' "$RUNNER_TEMP/pub/releases.json")" != 0 ]; then
+          if [ "$(jq '.versions // [] | length' "$RUNNER_TEMP/pub/releases.json")" != 0 ]; then
             "$RUNNER_TEMP/registry" verify --index "$live/index.json" --download --assets "$live/assets" --only-present
           fi
       - name: Keep the newest 60 index releases

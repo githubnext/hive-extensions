@@ -449,6 +449,7 @@ func writePublished(out string, res *registry.Published) error {
 			return err
 		}
 	}
+	rf.Versions = []releaseEntry{} // [] not null: the workflow iterates it
 	seen := map[string]int{}
 	for _, a := range res.Assets {
 		i, ok := seen[a.Tag]
