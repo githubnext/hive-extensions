@@ -26,11 +26,11 @@ var (
 // ParseIndex verifies index.json's detached signature (sig is index.json.sig) and reads it. minSerial is the
 // highest serial the client has seen; 0 for none.
 func ParseIndex(data, sig []byte, ks Keyset, minSerial int64, revokedKeys ...string) (*Index, error) {
-	var s Signature
-	if err := json.Unmarshal(sig, &s); err != nil {
+	sigs, err := ParseDetached(sig)
+	if err != nil {
 		return nil, fmt.Errorf("index signature: %w", ErrUnsigned)
 	}
-	if err := ks.Verify(RoleIndex, data, s, revokedKeys...); err != nil {
+	if err := ks.VerifyAny(RoleIndex, data, sigs, revokedKeys...); err != nil {
 		return nil, fmt.Errorf("index: %w", err)
 	}
 	var ix Index
@@ -49,8 +49,8 @@ func ParseIndex(data, sig []byte, ks Keyset, minSerial int64, revokedKeys ...str
 // ParseRevoked verifies and reads revoked.json. Past Expires it still returns the list, with ErrRevokedExpired:
 // a client keeps enforcing what it says, and installs nothing new until it reads a fresh one.
 func ParseRevoked(data, sig []byte, ks Keyset, minSerial int64, now time.Time) (*Revoked, error) {
-	var s Signature
-	if err := json.Unmarshal(sig, &s); err != nil {
+	sigs, err := ParseDetached(sig)
+	if err != nil {
 		return nil, fmt.Errorf("revoked signature: %w", ErrUnsigned)
 	}
 	var rv Revoked
@@ -58,7 +58,7 @@ func ParseRevoked(data, sig []byte, ks Keyset, minSerial int64, now time.Time) (
 		return nil, fmt.Errorf("revoked: %w", err)
 	}
 	// The list may revoke the key that signs it no more than any other: check with its own revocations applied.
-	if err := ks.Verify(RoleRevoked, data, s, rv.RevokedKeys...); err != nil {
+	if err := ks.VerifyAny(RoleRevoked, data, sigs, rv.RevokedKeys...); err != nil {
 		return nil, fmt.Errorf("revoked: %w", err)
 	}
 	if rv.Format != RevokedFormat {
@@ -144,7 +144,7 @@ func Resolve(ix *Index, rv *Revoked, ks Keyset, id, platform, hostAPI string) (*
 			why = append(why, v.Version+": revoked")
 			continue
 		}
-		if err := ks.Verify(RoleArtifact, StatementFor(e, v, a).Bytes(), a.Signature, revokedKeys...); err != nil {
+		if err := ks.VerifyAny(RoleArtifact, StatementFor(e, v, a).Bytes(), a.AllSignatures(), revokedKeys...); err != nil {
 			why = append(why, v.Version+": "+err.Error())
 			continue
 		}
@@ -181,7 +181,7 @@ func VerifyArchive(c *Choice, data []byte, ks Keyset, rv *Revoked) error {
 	if r := rv.Match(c.Extension.ID, c.Version.Version, c.Artifact.SHA256); r != nil {
 		return fmt.Errorf("%s %s: %w: %s", c.Extension.ID, c.Version.Version, ErrRevokedArtifact, r.Reason)
 	}
-	return ks.Verify(RoleArtifact, StatementFor(c.Extension, c.Version, c.Artifact).Bytes(), c.Artifact.Signature, revokedKeys...)
+	return ks.VerifyAny(RoleArtifact, StatementFor(c.Extension, c.Version, c.Artifact).Bytes(), c.Artifact.AllSignatures(), revokedKeys...)
 }
 
 // ManifestMatches checks the manifest bytes found in an archive against the version's manifestSha256.

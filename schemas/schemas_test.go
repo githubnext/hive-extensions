@@ -56,3 +56,25 @@ func TestRevokedSchema(t *testing.T) {
 		}
 	}
 }
+
+// A detached .sig is v1's single signature (with or without alg), an envelope of several, or both; never empty.
+func TestSignatureSchema(t *testing.T) {
+	ed := `"keyId":"68e1f5b53cab6bb9","sig":"mQWv+4EunMMWNZtoZTHLGA7gWJi0d5TnlftsJsvTi1CtZcVURnH079ekpiM5YJvLr3FIsrRO2QUXyWWAV0AMCA=="`
+	pq := `{"keyId":"0123456789abcdef","alg":"ml-dsa-65","sig":"` + strings.Repeat("A", 4412) + `"}`
+	for _, ok := range []string{
+		`{` + ed + `}`, // index-v1-000001's index.json.sig
+		`{` + ed + `,"alg":"ed25519"}`,
+		`{"signatures":[{` + ed + `,"alg":"ed25519"},` + pq + `]}`,
+		`{` + ed + `,"signatures":[` + pq + `]}`,
+	} {
+		if err := Validate(Signature, []byte(ok)); err != nil {
+			t.Errorf("%.60s: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{`{}`, `{"keyId":"68e1f5b53cab6bb9"}`, `{"signatures":[]}`, `{"alg":"ed25519","signatures":[` + pq + `]}`,
+		`{` + ed + `,"alg":"Ed 25519"}`} {
+		if err := Validate(Signature, []byte(bad)); err == nil {
+			t.Errorf("%.60s validated", bad)
+		}
+	}
+}

@@ -2,12 +2,66 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/githubnext/hive-extensions/schemas/v1/signature.schema.json",
   "title": "Detached signature",
-  "description": "v1/index.json.sig and v1/revoked.json.sig: an Ed25519 signature over the exact bytes of the document.",
-  "$ref": "#/$defs/signature",
+  "description": "v1/index.json.sig and v1/revoked.json.sig: signatures over the exact bytes of the document: one (keyId, alg, sig), as v1 began, and any more in signatures. A client needs one it verifies and skips algorithms it doesn't know.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "keyId": {
+      "$ref": "#/$defs/keyId"
+    },
+    "alg": {
+      "$ref": "#/$defs/alg"
+    },
+    "sig": {
+      "$ref": "#/$defs/sigBytes"
+    },
+    "signatures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/signature"
+      },
+      "minItems": 1
+    }
+  },
+  "dependentRequired": {
+    "keyId": [
+      "sig"
+    ],
+    "sig": [
+      "keyId"
+    ],
+    "alg": [
+      "sig"
+    ]
+  },
+  "anyOf": [
+    {
+      "required": [
+        "sig"
+      ]
+    },
+    {
+      "required": [
+        "signatures"
+      ]
+    }
+  ],
   "$defs": {
+    "alg": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 32,
+      "description": "A signature algorithm (\"ed25519\"); omitted, the key's. A client skips ones it doesn't know."
+    },
     "keyId": {
       "type": "string",
       "pattern": "^[0-9a-f]{16}$"
+    },
+    "sigBytes": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+      "maxLength": 8192,
+      "description": "base64 (standard, padded)"
     },
     "signature": {
       "type": "object",
@@ -20,9 +74,11 @@
         "keyId": {
           "$ref": "#/$defs/keyId"
         },
+        "alg": {
+          "$ref": "#/$defs/alg"
+        },
         "sig": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9+/]{86}==$"
+          "$ref": "#/$defs/sigBytes"
         }
       }
     }

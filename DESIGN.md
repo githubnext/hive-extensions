@@ -134,6 +134,12 @@ anything. Signing input is a domain prefix (`hive-extensions/artifact/v1\n`) fol
 canonical JSON. `index.json` and `revoked.json` are signed over their exact bytes with their own prefixes, so a
 signature for one kind of document never verifies as another.
 
+Every signature names its algorithm (`alg`, `"ed25519"`; omitted, it is the key's). An artifact may carry more
+signatures of the same statement in `signatures`, and a `.sig` file may hold `signatures: [...]` beside or instead of
+its single one, so a second algorithm (a post-quantum one) can be signed alongside ed25519 without a flag day. A
+client needs at least one signature it verifies, by a trusted key; it skips algorithms it doesn't know, and fails
+the set if a signature in one it knows is bad or by an untrusted or revoked key (`client.Keyset.VerifyAny`).
+
 ### What Hive does with it (client algorithm)
 
 `client/` implements this; Hive should import it rather than re-implement it.
