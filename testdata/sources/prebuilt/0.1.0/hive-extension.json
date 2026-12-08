@@ -1,0 +1,8 @@
+{
+  "id": "prebuilt",
+  "name": "Prebuilt",
+  "version": "0.1.0",
+  "api": "1.6",
+  "run": ["./lib/helper"],
+  "contributes": { "tools": [{ "name": "prebuilt_x", "description": "Runs a shipped binary." }] }
+}

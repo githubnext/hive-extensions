@@ -1,0 +1,7 @@
+{
+  "reviewers": ["registry-reviewer", "partner-dev"],
+  "reservedPublishers": ["hive", "core", "official", "system", "local", "dev", "githubnext", "anthropic"],
+  "scriptInterpreters": ["node", "bun", "deno", "python3"],
+  "limits": { "maxArchiveBytes": 67108864, "maxFiles": 5000, "maxFileBytes": 33554432 },
+  "revokedTTLDays": 7
+}

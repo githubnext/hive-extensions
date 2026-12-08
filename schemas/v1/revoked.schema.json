@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/githubnext/hive-extensions/schemas/v1/revoked.schema.json",
+  "title": "Revocation list v1",
+  "description": "v1/revoked.json: pulled versions and keys. Signed by revoked.json.sig, refreshed daily; past expires a client installs nothing new.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "serial",
+    "generated",
+    "expires",
+    "revocations"
+  ],
+  "properties": {
+    "format": {
+      "const": "hive-extensions/revoked/v1"
+    },
+    "serial": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "generated": {
+      "$ref": "#/$defs/datetime"
+    },
+    "expires": {
+      "$ref": "#/$defs/datetime"
+    },
+    "revocations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "versions",
+          "severity",
+          "action",
+          "reason",
+          "revoked"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/semver"
+                },
+                {
+                  "const": "*"
+                }
+              ]
+            },
+            "minItems": 1
+          },
+          "sha256": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/sha256"
+            }
+          },
+          "severity": {
+            "$ref": "#/$defs/severity"
+          },
+          "action": {
+            "$ref": "#/$defs/action"
+          },
+          "reason": {
+            "$ref": "#/$defs/text"
+          },
+          "revoked": {
+            "$ref": "#/$defs/date"
+          },
+          "advisory": {
+            "$ref": "#/$defs/url"
+          }
+        }
+      }
+    },
+    "revokedKeys": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/keyId"
+      }
+    }
+  },
+  "$defs": {
+    "action": {
+      "enum": [
+        "disable",
+        "warn"
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "datetime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 104,
+      "description": "publisher/name"
+    },
+    "keyId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "semver": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$",
+      "description": "Semantic version without build metadata."
+    },
+    "severity": {
+      "enum": [
+        "malicious",
+        "vulnerable",
+        "broken",
+        "withdrawn"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "\\S"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https://",
+      "maxLength": 400
+    }
+  }
+}

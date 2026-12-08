@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/githubnext/hive-extensions/schemas/v1/keys.schema.json",
+  "title": "Registry keyset",
+  "description": "keys/registry.json: the registry's Ed25519 public keys. Hive compiles this in; it never trusts keys from an index.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "keys"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "algorithm",
+          "publicKey",
+          "roles",
+          "status",
+          "created"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/keyId"
+          },
+          "algorithm": {
+            "const": "ed25519"
+          },
+          "publicKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+/]{43}=$"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "artifact",
+                "index",
+                "revoked"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "status": {
+            "enum": [
+              "active",
+              "retired",
+              "revoked"
+            ]
+          },
+          "created": {
+            "$ref": "#/$defs/datetime"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "datetime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "keyId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "id": "hive/risky",
+  "source": { "repo": "https://github.com/fixtures/risky" },
+  "build": { "kind": "script" },
+  "versions": [{ "version": "0.1.0", "commit": "{{commit:risky/0.1.0}}" }]
+}

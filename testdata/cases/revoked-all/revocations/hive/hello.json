@@ -1,0 +1,6 @@
+{
+  "id": "hive/hello",
+  "revocations": [
+    { "versions": ["*"], "severity": "malicious", "action": "disable", "reason": "Pulled: every version.", "revoked": "2026-12-08" }
+  ]
+}

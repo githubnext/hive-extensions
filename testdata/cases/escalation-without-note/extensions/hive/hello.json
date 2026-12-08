@@ -1,0 +1,11 @@
+{
+  "id": "hive/hello",
+  "displayName": "Hello",
+  "formerly": ["hello-legacy"],
+  "source": { "repo": "https://github.com/fixtures/hello" },
+  "build": { "kind": "script" },
+  "versions": [
+    { "version": "0.1.0", "commit": "{{commit:hello/0.1.0}}" },
+    { "version": "0.2.0", "commit": "{{commit:hello/0.2.0}}" }
+  ]
+}

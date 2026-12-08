@@ -1,0 +1,115 @@
+# Pull request checks. Runs on pull_request (never pull_request_target): a PR's code gets no secrets and a
+# read-only token. The registry tool that judges a PR is built from the BASE branch, so a PR can't change the
+# rules it is checked by; the PR's own tool changes are tested in the tooling job.
+name: Registry checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  INDEX_URL: https://github.com/${{ github.repository }}/releases/latest/download/index.json
+
+jobs:
+  tooling:
+    name: Tooling (fmt, vet, tests, fixture e2e)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - name: Schemas match their generator
+        run: python3 scripts/gen/schemas.py && git diff --exit-code -- schemas/
+      - name: offline.sh cuts the network
+        run: scripts/offline-selftest.sh
+      - name: Whole pipeline on the fixtures
+        run: scripts/fixture-e2e.sh
+
+  plan:
+    name: Policy and schema (judged by base)
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: base/go.mod
+          cache: false
+      - name: Build the registry tool from base
+        working-directory: base
+        run: go build -o "$RUNNER_TEMP/registry" ./cmd/registry
+      - name: Validate (policy, reviewers and publishers from base; append-only; every new version's manifest)
+        run: |
+          "$RUNNER_TEMP/registry" validate --root head --base base --index "$INDEX_URL" --fetch \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - id: plan
+        run: |
+          plan=$("$RUNNER_TEMP/registry" plan --root head --index "$INDEX_URL")
+          echo "matrix={\"include\":$plan}" >>"$GITHUB_OUTPUT"
+          echo "count=$(jq length <<<"$plan")" >>"$GITHUB_OUTPUT"
+
+  dry-build:
+    name: Dry build ${{ matrix.id }} ${{ matrix.version }}
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: base/go.mod
+          cache: false
+      - working-directory: base
+        run: go build -o "$RUNNER_TEMP/registry" ./cmd/registry
+      - if: matrix.kind == 'go'
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Fetch (network on; source pinned by commit, modules by go.sum and the checksum database)
+        run: |
+          "$RUNNER_TEMP/registry" fetch --root head --id "${{ matrix.id }}" --version "${{ matrix.version }}" \
+            --work "$RUNNER_TEMP/work"
+      - name: Build (network cut; twice, compared; nothing signed)
+        run: |
+          base/scripts/offline.sh "$RUNNER_TEMP/registry" build --root head --id "${{ matrix.id }}" \
+            --version "${{ matrix.version }}" --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/out" \
+            | tee -a "$GITHUB_STEP_SUMMARY"

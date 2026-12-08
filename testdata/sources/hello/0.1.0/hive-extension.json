@@ -1,0 +1,13 @@
+{
+  "id": "hello",
+  "name": "Hello",
+  "version": "0.1.0",
+  "api": "1.4",
+  "description": "A first-party script extension: a theme and a command, no program.",
+  "category": "Tools",
+  "formerly": ["hi"],
+  "contributes": {
+    "themes": ["themes/dusk.json"],
+    "commands": [{ "id": "say-hello", "title": "Say Hello", "run": "echo hello" }]
+  }
+}

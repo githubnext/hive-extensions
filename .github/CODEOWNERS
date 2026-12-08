@@ -1,0 +1,9 @@
+# Branch protection on main requires code-owner review. Team names are placeholders until the GitHub repo exists.
+*                    @githubnext/hive-registry-admins
+/extensions/         @githubnext/hive-registry-reviewers
+/extensions/hive/    @githubnext/hive-team
+/revocations/        @githubnext/hive-registry-admins @githubnext/hive-team
+/policy/             @githubnext/hive-registry-admins
+/publishers/         @githubnext/hive-registry-admins
+/keys/               @githubnext/hive-registry-admins
+/.github/            @githubnext/hive-registry-admins

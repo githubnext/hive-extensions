@@ -1,0 +1,12 @@
+{
+  "id": "partner/hello-go",
+  "source": { "repo": "https://github.com/partner-fixtures/hello-go" },
+  "build": { "kind": "go", "go": "{{go}}", "main": "./cmd/hello-go", "output": "bin/hello-go" },
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "{{commit:hello-go/1.0.0}}",
+      "review": { "by": ["registry-reviewer"], "commit": "{{commit:hello/0.1.0}}", "date": "2026-12-08" }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "hive/future",
+  "source": { "repo": "https://github.com/fixtures/future" },
+  "build": { "kind": "script" },
+  "versions": [{ "version": "0.1.0", "commit": "{{commit:future/0.1.0}}" }]
+}

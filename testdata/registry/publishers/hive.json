@@ -1,0 +1,7 @@
+{
+  "id": "hive",
+  "displayName": "Hive",
+  "firstParty": true,
+  "maintainers": ["hive-maintainer"],
+  "sources": ["https://github.com/fixtures/"]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "partner",
+  "displayName": "Partner Co",
+  "firstParty": false,
+  "maintainers": ["partner-dev"],
+  "sources": ["https://github.com/partner-fixtures/"]
+}

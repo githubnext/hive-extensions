@@ -1,0 +1,8 @@
+{
+  "$schema": "../schemas/v1/publisher.schema.json",
+  "id": "hive",
+  "displayName": "Hive",
+  "firstParty": true,
+  "maintainers": ["iamnbutler"],
+  "sources": ["https://github.com/githubnext/", "https://git.nexthub.sh/hive/"]
+}

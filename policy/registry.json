@@ -1,0 +1,8 @@
+{
+  "$schema": "../schemas/v1/policy.schema.json",
+  "reviewers": ["iamnbutler"],
+  "reservedPublishers": ["hive", "core", "official", "system", "local", "dev", "builtin", "githubnext", "github", "anthropic", "reforge", "nexthub"],
+  "scriptInterpreters": ["node", "bun", "deno", "python3"],
+  "limits": { "maxArchiveBytes": 67108864, "maxFiles": 5000, "maxFileBytes": 33554432 },
+  "revokedTTLDays": 7
+}

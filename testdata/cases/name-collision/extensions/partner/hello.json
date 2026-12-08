@@ -1,0 +1,12 @@
+{
+  "id": "partner/hello",
+  "source": { "repo": "https://github.com/partner-fixtures/hello" },
+  "build": { "kind": "script" },
+  "versions": [
+    {
+      "version": "0.1.0",
+      "commit": "{{commit:hello/0.1.0}}",
+      "review": { "by": ["registry-reviewer"], "commit": "{{commit:hello/0.1.0}}", "date": "2026-12-08" }
+    }
+  ]
+}

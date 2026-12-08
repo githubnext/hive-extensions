@@ -1,0 +1,13 @@
+{
+  "id": "hive/hello",
+  "revocations": [
+    {
+      "versions": ["0.2.0"],
+      "severity": "vulnerable",
+      "action": "disable",
+      "reason": "0.2.0 sends the project path to hello.example in its request.",
+      "revoked": "2026-12-08",
+      "advisory": "https://github.com/githubnext/hive-extensions/security/advisories/GHSA-fixture"
+    }
+  ]
+}

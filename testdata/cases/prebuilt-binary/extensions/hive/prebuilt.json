@@ -1,0 +1,6 @@
+{
+  "id": "hive/prebuilt",
+  "source": { "repo": "https://github.com/fixtures/prebuilt" },
+  "build": { "kind": "script" },
+  "versions": [{ "version": "0.1.0", "commit": "{{commit:prebuilt/0.1.0}}" }]
+}

@@ -1,0 +1,444 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/githubnext/hive-extensions/schemas/v1/index.schema.json",
+  "title": "Registry index v1",
+  "description": "v1/index.json: every curated extension and its signed, source-built artifacts. Signed by index.json.sig. Clients ignore unknown fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "serial",
+    "generated",
+    "registry",
+    "extensions"
+  ],
+  "properties": {
+    "format": {
+      "const": "hive-extensions/index/v1"
+    },
+    "serial": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "generated": {
+      "$ref": "#/$defs/datetime"
+    },
+    "registry": {
+      "type": "string"
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "publisher",
+          "name",
+          "firstParty",
+          "displayName",
+          "source",
+          "latest",
+          "versions"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "publisher": {
+            "$ref": "#/$defs/publisher"
+          },
+          "name": {
+            "$ref": "#/$defs/name"
+          },
+          "formerly": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/legacyId"
+            }
+          },
+          "firstParty": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "homepage": {
+            "$ref": "#/$defs/url"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "repo"
+            ],
+            "properties": {
+              "repo": {
+                "$ref": "#/$defs/repo"
+              },
+              "path": {
+                "$ref": "#/$defs/relpath"
+              }
+            }
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/semver"
+              },
+              {
+                "const": ""
+              }
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "api",
+                "kind",
+                "commit",
+                "published",
+                "manifestSha256",
+                "manifest",
+                "capabilities",
+                "artifacts"
+              ],
+              "properties": {
+                "version": {
+                  "$ref": "#/$defs/semver"
+                },
+                "api": {
+                  "$ref": "#/$defs/api"
+                },
+                "kind": {
+                  "enum": [
+                    "script",
+                    "go"
+                  ]
+                },
+                "commit": {
+                  "$ref": "#/$defs/commit"
+                },
+                "published": {
+                  "$ref": "#/$defs/datetime"
+                },
+                "review": {
+                  "$ref": "#/$defs/review"
+                },
+                "manifestSha256": {
+                  "$ref": "#/$defs/sha256"
+                },
+                "manifest": {
+                  "type": "object"
+                },
+                "capabilities": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "power",
+                    "permissions",
+                    "used"
+                  ],
+                  "properties": {
+                    "power": {
+                      "$ref": "#/$defs/power"
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "used": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name",
+                          "power",
+                          "stability"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "power": {
+                            "$ref": "#/$defs/power"
+                          },
+                          "stability": {
+                            "$ref": "#/$defs/stability"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "capabilityDiff": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "from",
+                    "escalates"
+                  ],
+                  "properties": {
+                    "from": {
+                      "$ref": "#/$defs/semver"
+                    },
+                    "added": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name",
+                          "power",
+                          "stability"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "power": {
+                            "$ref": "#/$defs/power"
+                          },
+                          "stability": {
+                            "$ref": "#/$defs/stability"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "removed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "permissionsAdded": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "escalates": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "escalation": {
+                  "$ref": "#/$defs/text"
+                },
+                "revoked": {
+                  "type": "boolean"
+                },
+                "artifacts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "platform",
+                      "url",
+                      "size",
+                      "sha256",
+                      "signature"
+                    ],
+                    "properties": {
+                      "platform": {
+                        "$ref": "#/$defs/platform"
+                      },
+                      "url": {
+                        "$ref": "#/$defs/url"
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "sha256": {
+                        "$ref": "#/$defs/sha256"
+                      },
+                      "signature": {
+                        "$ref": "#/$defs/signature"
+                      }
+                    }
+                  },
+                  "minItems": 1
+                }
+              }
+            },
+            "minItems": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "api": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(\\.(0|[1-9][0-9]*))?$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "A full 40-hex git commit."
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "datetime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 104,
+      "description": "publisher/name"
+    },
+    "keyId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "legacyId": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9-]{0,63}|[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*)$",
+      "description": "A flat Hive store id (\"design\") or an earlier scoped id."
+    },
+    "login": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$",
+      "description": "A GitHub login."
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 64,
+      "description": "The extension's manifest id: lowercase letters, digits and single hyphens."
+    },
+    "platform": {
+      "enum": [
+        "any",
+        "darwin-arm64",
+        "darwin-amd64",
+        "linux-amd64",
+        "linux-arm64"
+      ]
+    },
+    "power": {
+      "enum": [
+        "normal",
+        "sensitive",
+        "risky"
+      ]
+    },
+    "publisher": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 39,
+      "description": "Lowercase letters, digits and single hyphens; starts with a letter."
+    },
+    "relpath": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+      "not": {
+        "pattern": "(^|/)\\.\\.?(/|$)"
+      },
+      "description": "A relative path inside the repository."
+    },
+    "repo": {
+      "type": "string",
+      "pattern": "^https://[a-z0-9.-]+(/[A-Za-z0-9._-]+){2,}$",
+      "maxLength": 200,
+      "description": "An https repository URL, no trailing slash or .git."
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "commit",
+        "date"
+      ],
+      "description": "A registry reviewer's sign-off on exactly this commit.",
+      "properties": {
+        "by": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/login"
+          }
+        },
+        "commit": {
+          "$ref": "#/$defs/commit"
+        },
+        "date": {
+          "$ref": "#/$defs/date"
+        },
+        "notes": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "semver": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$",
+      "description": "Semantic version without build metadata."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keyId",
+        "sig"
+      ],
+      "properties": {
+        "keyId": {
+          "$ref": "#/$defs/keyId"
+        },
+        "sig": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{86}==$"
+        }
+      }
+    },
+    "stability": {
+      "enum": [
+        "stable",
+        "preview",
+        "kernel-only"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "\\S"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https://",
+      "maxLength": 400
+    }
+  }
+}

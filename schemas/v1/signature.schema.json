@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/githubnext/hive-extensions/schemas/v1/signature.schema.json",
+  "title": "Detached signature",
+  "description": "v1/index.json.sig and v1/revoked.json.sig: an Ed25519 signature over the exact bytes of the document.",
+  "$ref": "#/$defs/signature",
+  "$defs": {
+    "keyId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keyId",
+        "sig"
+      ],
+      "properties": {
+        "keyId": {
+          "$ref": "#/$defs/keyId"
+        },
+        "sig": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{86}==$"
+        }
+      }
+    }
+  }
+}

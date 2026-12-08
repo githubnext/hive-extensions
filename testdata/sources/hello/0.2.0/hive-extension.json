@@ -1,0 +1,16 @@
+{
+  "id": "hello",
+  "name": "Hello",
+  "version": "0.2.0",
+  "api": "1.6",
+  "description": "A first-party script extension, now with a bun program that reaches the network.",
+  "category": "Tools",
+  "formerly": ["hi"],
+  "run": ["bun", "main.js"],
+  "permissions": ["network"],
+  "why": { "network": "Fetches the greeting of the day from hello.example." },
+  "contributes": {
+    "themes": ["themes/dusk.json"],
+    "tools": [{ "name": "hello_today", "description": "Today's greeting." }]
+  }
+}

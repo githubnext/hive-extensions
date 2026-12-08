@@ -1,0 +1,157 @@
+# Builds every listed version the published index lacks, from its pinned commit, signs it, and publishes:
+# one GitHub release per version (its archives, never replaced) and a new index release (index.json,
+# revoked.json and their signatures) marked latest, so releases/latest/download/index.json is the registry.
+#
+# Jobs are split by what they hold: build compiles extension source with no secrets and a read-only token, under
+# offline.sh; publish never runs extension code, holds the signing key only in the registry-release environment
+# (required reviewers), and recomputes every digest itself before signing.
+#
+# Daily, it republishes with no builds so revoked.json's expiry stays ahead of clients; a merged revocation
+# publishes the same way in minutes.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    paths: [extensions/**, revocations/**, keys/**, policy/**, publishers/**]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  LATEST: https://github.com/${{ github.repository }}/releases/latest/download
+  BASE_URL: https://github.com/${{ github.repository }}/releases/download
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/registry" ./cmd/registry
+      - run: '"$RUNNER_TEMP/registry" validate --summary "$GITHUB_STEP_SUMMARY"'
+      - id: plan
+        run: |
+          plan=$("$RUNNER_TEMP/registry" plan --index "$LATEST/index.json")
+          echo "matrix={\"include\":$plan}" >>"$GITHUB_OUTPUT"
+          echo "count=$(jq length <<<"$plan")" >>"$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.id }} ${{ matrix.version }}
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/registry" ./cmd/registry
+      - run: scripts/offline-selftest.sh
+      - if: matrix.kind == 'go'
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Fetch (network on)
+        run: '"$RUNNER_TEMP/registry" fetch --id "${{ matrix.id }}" --version "${{ matrix.version }}" --work "$RUNNER_TEMP/work"'
+      - name: Build (network cut; twice, compared)
+        run: |
+          scripts/offline.sh "$RUNNER_TEMP/registry" build --id "${{ matrix.id }}" --version "${{ matrix.version }}" \
+            --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/out/${{ matrix.slug }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-${{ matrix.slug }}
+          path: ${{ runner.temp }}/out/${{ matrix.slug }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    if: always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-24.04
+    environment: registry-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/registry" ./cmd/registry
+      - if: needs.plan.outputs.count != '0'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: build-*
+          path: ${{ runner.temp }}/builds
+      - name: Sign, and generate index.json and revoked.json
+        env:
+          HIVE_REGISTRY_SIGNING_KEY: ${{ secrets.HIVE_REGISTRY_SIGNING_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/builds"
+          "$RUNNER_TEMP/registry" publish --builds "$RUNNER_TEMP/builds" --out "$RUNNER_TEMP/pub" \
+            --base-url "$BASE_URL" --index "$LATEST/index.json" --revoked "$LATEST/revoked.json" \
+            --registry "github.com/${{ github.repository }}"
+      - name: Upload version releases, then the index release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/pub
+        run: |
+          set -euo pipefail
+          # Each release is made as a draft, filled, then published: with immutable releases on, nothing
+          # published ever changes. Version releases are never "latest"; the index release always is.
+          jq -c '.versions[]' releases.json | while read -r r; do
+            tag=$(jq -r .tag <<<"$r")
+            mapfile -t assets < <(jq -r '.assets[]' <<<"$r")
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --latest=false \
+              --title "$tag" --notes "Built from source by the registry: index.json has its commit, digests and signatures."
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${assets[@]}"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          done
+          tag=$(jq -r .index.tag releases.json)
+          mapfile -t assets < <(jq -r '.index.assets[]' releases.json)
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "$(jq -r .index.title releases.json)" --notes "The registry's signed v1 index and revocation list."
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${assets[@]}"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Verify what clients now read
+        run: |
+          # The latest/download redirect can trail a new release by a few seconds.
+          for attempt in 1 2 3 4 5 6; do
+            if "$RUNNER_TEMP/registry" verify --index "$LATEST/index.json" --download; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - name: Keep the newest 60 index releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' \
+            | grep '^index-v1-' | sort -r | tail -n +61 \
+            | xargs -r -n1 gh release delete --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag

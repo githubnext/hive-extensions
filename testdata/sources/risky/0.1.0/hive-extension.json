@@ -1,0 +1,9 @@
+{
+  "id": "risky",
+  "name": "Risky",
+  "version": "0.1.0",
+  "api": "1.6",
+  "run": ["node", "main.js"],
+  "permissions": ["processes"],
+  "contributes": { "tools": [{ "name": "risky_run", "description": "Runs things." }] }
+}

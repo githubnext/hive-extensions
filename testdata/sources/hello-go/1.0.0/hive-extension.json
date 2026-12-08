@@ -1,0 +1,16 @@
+{
+  "id": "hello-go",
+  "name": "Hello Go",
+  "version": "1.0.0",
+  "api": "1.4",
+  "description": "A reviewed partner extension: a compiled Go program that reaches the network.",
+  "category": "Integrations",
+  "run": ["./bin/hello-go"],
+  "permissions": ["network"],
+  "uses": ["secrets"],
+  "why": {
+    "network": "Talks to the partner's API.",
+    "secrets": "Keeps the partner API token in the credential store."
+  },
+  "contributes": { "tools": [{ "name": "hello_go", "description": "Say hello from Go." }] }
+}

@@ -1,0 +1,17 @@
+{
+  "keys": [
+    {
+      "id": "d7409c0504bd2f37",
+      "algorithm": "ed25519",
+      "publicKey": "hjuwyaf2PSyvdHNCGupL5tTdO8ZEo6GUkXwu5GK5QQo=",
+      "roles": [
+        "artifact",
+        "index",
+        "revoked"
+      ],
+      "status": "active",
+      "created": "2026-12-01T00:00:00Z",
+      "comment": "fixture key, test only: its seed is in registry_test.go"
+    }
+  ]
+}

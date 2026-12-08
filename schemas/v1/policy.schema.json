@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/githubnext/hive-extensions/schemas/v1/policy.schema.json",
+  "title": "Registry policy",
+  "description": "policy/registry.json: reviewers, reserved scopes and limits. Changes need registry admins (CODEOWNERS).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "reviewers",
+    "reservedPublishers",
+    "scriptInterpreters",
+    "limits",
+    "revokedTTLDays"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "reviewers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/login"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "reservedPublishers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/publisher"
+      },
+      "uniqueItems": true
+    },
+    "scriptInterpreters": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+$"
+      },
+      "uniqueItems": true
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxArchiveBytes",
+        "maxFiles",
+        "maxFileBytes"
+      ],
+      "properties": {
+        "maxArchiveBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxFiles": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxFileBytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "revokedTTLDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    }
+  },
+  "$defs": {
+    "login": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$",
+      "description": "A GitHub login."
+    },
+    "publisher": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 39,
+      "description": "Lowercase letters, digits and single hyphens; starts with a letter."
+    }
+  }
+}
