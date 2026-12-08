@@ -65,6 +65,7 @@ cp -R "$here/testdata/cases/revoked/revocations/." "$head/revocations/"
 "$reg" validate --root "$head" --base "$base" >/dev/null
 "$reg" publish --root "$head" --out "$tmp/pub2" --base-url "$base_url" --registry fixture \
 	--index "$tmp/pub/v1/index.json" --revoked "$tmp/pub/v1/revoked.json"
+jq -e '.versions == []' "$tmp/pub2/releases.json" >/dev/null || { echo "  releases.json versions isn't []" >&2; exit 1; }
 "$reg" verify --root "$head" --index "$tmp/pub2/v1/index.json" --download --assets "$tmp/pub/assets"
 jq -r '.extensions[] | select(.id=="hive/hello") | "  hive/hello latest \(.latest); revoked: \([.versions[]|select(.revoked)|.version]|join(","))"' "$tmp/pub2/v1/index.json"
 jq -r '"  revoked.json #\(.serial): \(.revocations[0].id) \(.revocations[0].versions|join(",")) \(.revocations[0].action), \(.revocations[0].sha256|length) digest(s), expires \(.expires)"' "$tmp/pub2/v1/revoked.json"
