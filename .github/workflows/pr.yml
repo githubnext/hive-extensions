@@ -30,6 +30,8 @@ jobs:
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - run: go vet ./...
       - run: go test -count=1 ./...
+      - name: In-repo extension sources (src/*, own modules; darwin cross-build)
+        run: scripts/check-sources.sh
       - name: Schemas match their generator
         run: python3 scripts/gen/schemas.py && git diff --exit-code -- schemas/
       - name: offline.sh cuts the network

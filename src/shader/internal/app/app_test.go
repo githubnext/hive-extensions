@@ -214,6 +214,17 @@ func TestWriteShowAndHotReload(t *testing.T) {
 	if !blocksMention(h.views["p1"], "BROKEN") {
 		t.Errorf("p1 should show glow's error: %+v", h.views["p1"])
 	}
+	// The pane keeps animating on glow's last good pipeline while the error shows.
+	if d := a.Frame(); len(d) != 2 || d[0].Shader != "glow" {
+		t.Errorf("draws after a failed reload: %+v", d)
+	}
+
+	// A shader that has never compiled has nothing to draw.
+	call(t, a, "shader_write", `{"name":"neverok","source":"BROKEN"}`)
+	call(t, a, "shader_show", `{"shader":"neverok","pane":"p1"}`)
+	if d := a.Frame(); len(d) != 1 || d[0].Key != "shader-1" {
+		t.Errorf("draws with a never-compiled shader: %+v", d)
+	}
 }
 
 func TestDefineDialRecompilesFailures(t *testing.T) {

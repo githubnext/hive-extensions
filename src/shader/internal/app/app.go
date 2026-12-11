@@ -48,6 +48,8 @@ type Runner interface {
 type Status struct {
 	State string `json:"state"` // "ok", "error", or "unchecked" (no Metal on this platform)
 	Error string `json:"error,omitempty"`
+	// Live: a pipeline is drawing, the last good one if this compile failed.
+	Live bool `json:"live"`
 }
 
 type pane struct {
@@ -121,14 +123,14 @@ func (a *App) compileSource(name, src string) error {
 			err = derr
 		}
 	}
-	st := Status{State: "ok"}
+	st := Status{State: "ok", Live: true}
+	a.mu.Lock()
 	switch {
 	case errors.Is(err, render.ErrUnsupported):
 		st, err = Status{State: "unchecked"}, nil
 	case err != nil:
-		st = Status{State: "error", Error: err.Error()}
+		st = Status{State: "error", Error: err.Error(), Live: a.status[name].Live}
 	}
-	a.mu.Lock()
 	a.status[name] = st
 	a.mu.Unlock()
 	if err != nil {
@@ -352,7 +354,7 @@ func (a *App) Frame() []render.Draw {
 	var draws []render.Draw
 	for _, k := range a.paneKeysLocked() {
 		p := a.panes[k]
-		if a.status[p.shader].State != "ok" {
+		if !a.status[p.shader].Live {
 			continue
 		}
 		size := p.pixels()
