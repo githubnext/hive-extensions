@@ -41,12 +41,17 @@ cmd/registry/                        validate | plan | fetch | build | publish |
 internal/registry/                   loading, policy checks, manifest checks, deterministic archives, signing
 scripts/offline.sh                   cuts the network for the build step (Linux CI)
 scripts/fixture-e2e.sh               the whole pipeline through the CLI on test fixtures
+scripts/check-sources.sh             fmt, vet, tests and darwin cross-builds for the modules under src/
+src/<name>/                          source of first-party extensions kept here (own Go module, built via source.path)
 testdata/                            fixture sources (one folder per commit), a valid registry, failure cases
 .github/workflows/                   pr.yml, review-gate.yml, publish.yml
 ```
 
-The repo holds no extension code. A record points at a repository and a commit, and the registry builds from
-there.
+Records hold no extension code. A record points at a repository and a commit, and the registry builds from
+there. Some first-party extensions keep their source under `src/<name>/`, each as its own Go module. Their
+records point back at this repo with `source.path`, so they're built the same way as any other record. Nothing
+under `src/` is published until a record for it exists. `scripts/check-sources.sh` and
+`internal/registry/source_test.go` check those sources on every PR.
 
 ## 2. IDs
 

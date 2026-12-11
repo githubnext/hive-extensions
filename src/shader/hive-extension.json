@@ -1,0 +1,27 @@
+{
+  "id": "shader",
+  "name": "Shader",
+  "version": "0.1.0",
+  "api": "1.8",
+  "description": "Live Metal fragment shaders in native panes: ShaderToy-style .metal files rendered on the GPU into Hive surfaces, shared dials, hot reload, and tools that let agents tune uniforms and rewrite shaders while they run. macOS only.",
+  "category": "Tools",
+  "run": ["./bin/shader"],
+  "uses": ["views", "panes", "storage", "log"],
+  "why": {
+    "panes": "Opens a workspace pane for each shader an agent asks to show, at most four at once."
+  },
+  "contributes": {
+    "views": [
+      { "id": "shader", "title": "Shader", "placement": "workspace.pane", "kind": "blocks" },
+      { "id": "dials", "title": "Shader Dials", "placement": "workspace.pane", "kind": "blocks" }
+    ],
+    "tools": [
+      { "name": "shader_status", "description": "List shader panes, shaders and their compile status, dials and the clock." },
+      { "name": "shader_set_uniforms", "description": "Move dials (shared float uniforms) and pause, rewind or reset the clock." },
+      { "name": "shader_define_dial", "description": "Add a dial, or change a dial's label and range." },
+      { "name": "shader_read", "description": "Read a shader's .metal source." },
+      { "name": "shader_write", "description": "Create or replace a shader's .metal source and compile it live." },
+      { "name": "shader_show", "description": "Show a shader in a pane, swapping a pane's shader or opening a new one." }
+    ]
+  }
+}
